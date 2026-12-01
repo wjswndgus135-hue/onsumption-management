@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consumption Management | 개인 소비 패턴 분석 및 지출 관리</title>
+  <!-- Pretendard 폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#0F172A',
+              800: '#1E293B',
+              700: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 커스텀 스크롤바 및 미세 스타일 보정 */
+    body {
+      font-family: 'Pretendard', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+    /* 숫자 입력 화살표 제거 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0F172A] dark:text-slate-100 min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- 토스트 알림 컨테이너 (alert 대신 사용) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-[#0F172A]/85 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- 브랜드 로고 & 타이틀 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">Consumption Management</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+              CAPSTONE 2026
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">개인 소비 패턴 분석 및 지출 관리 프로그램</p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤 영역: 월 선택 드롭다운 & 유틸리티 버튼 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- 월 선택 드롭다운 -->
+        <div class="relative">
+          <select id="month-selector" aria-label="조회 월 선택"
+            class="appearance-none bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl pl-3.5 pr-9 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-400 transition">
+          </select>
+          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        </div>
+
+        <!-- 샘플 데이터 복원 버튼 -->
+        <button id="btn-restore-sample" title="PPT 예시 및 비교 샘플 데이터 복원"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-[#1E293B] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>샘플 복원</span>
+        </button>
+
+        <!-- 전체 데이터 초기화 버튼 -->
+        <button id="btn-reset-all" title="모든 데이터 초기화"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-rose-50 dark:bg-[#1E293B] dark:hover:bg-rose-950/50 text-slate-700 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>초기화</span>
+        </button>
+
+        <!-- 다크/라이트 모드 토글 -->
+        <button id="btn-theme-toggle" aria-label="테마 전환"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#1E293B] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-700"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 모바일 전용 데이터 관리 바 -->
+    <div class="sm:hidden flex items-center justify-end gap-2 px-4 py-2 bg-slate-100/70 dark:bg-[#1E293B]/60 border-t border-slate-200 dark:border-slate-800">
+      <button id="btn-restore-sample-mobile" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-[#0F172A] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+        <i data-lucide="rotate-ccw" class="w-3 h-3 text-sky-400"></i> 샘플 데이터 복원
+      </button>
+      <button id="btn-reset-all-mobile" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-[#0F172A] text-rose-500 border border-slate-200 dark:border-slate-700">
+        <i data-lucide="trash-2" class="w-3 h-3"></i> 전체 초기화
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 대시보드 컨테이너 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. 3대 핵심 지표 KPI 카드 영역 (슬라이드 8 기반) -->
+    <section aria-label="핵심 지출 요약" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+      <!-- 카드 1: 이번 달 지출 -->
+      <div class="bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">이번 달 지출</p>
+            <h2 id="kpi-total-spent" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 text-slate-900 dark:text-white">₩ 0</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-sky-500/10 text-sky-500 dark:text-sky-400">
+            <i data-lucide="credit-card" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <!-- 전월 대비 증감 배지 -->
+        <div class="mt-4 flex items-center gap-2 flex-wrap">
+          <span id="kpi-mom-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            전월 데이터 계산 중
+          </span>
+          <span id="kpi-tx-count" class="text-xs text-slate-400 dark:text-slate-500">총 0건의 지출</span>
+        </div>
+      </div>
+
+      <!-- 카드 2: 월 예산 (클릭하여 인라인/모달 수정 가능) -->
+      <div class="bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm relative group">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <p class="text-sm font-medium text-slate-500 dark:text-slate-400">월 예산</p>
+              <button id="btn-edit-budget" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 transition">
+                <i data-lucide="pencil" class="w-3 h-3"></i> 예산 수정
+              </button>
+            </div>
+            <h2 id="kpi-monthly-budget" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 text-slate-900 dark:text-white cursor-pointer hover:text-sky-400 transition" title="클릭하여 월 예산 수정">₩ 600,000</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400">
+            <i data-lucide="target" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span id="kpi-budget-month-label">선택한 월 기준 목표 예산</span>
+          <span id="kpi-daily-avg" class="font-medium text-slate-600 dark:text-slate-300">일평균 ₩ 0</span>
+        </div>
+      </div>
+
+      <!-- 카드 3: 남은 예산 & 사용률 프로그레스 바 -->
+      <div class="bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <p class="text-sm font-medium text-slate-500 dark:text-slate-400">남은 예산</p>
+              <span id="kpi-budget-status-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+                <i data-lucide="alert-triangle" class="w-3 h-3"></i> 예산 초과!
+              </span>
+            </div>
+            <h2 id="kpi-remaining-budget" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 text-emerald-500 dark:text-emerald-400">₩ 0</h2>
+          </div>
+          <div id="kpi-remaining-icon-box" class="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400">
+            <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <!-- 예산 대비 사용률 프로그레스 바 -->
+        <div class="mt-4">
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-slate-500 dark:text-slate-400">예산 소진율</span>
+            <span id="kpi-usage-percent" class="font-bold text-slate-700 dark:text-slate-200">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="kpi-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 시각화 차트 영역 (항목별 지출 비율 도넛 차트 & 6개월 지출 추이 막대 차트) -->
+    <section aria-label="소비 패턴 시각화 차트" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 왼쪽 (5칸): 항목별 지출 비율 도넛 차트 -->
+      <div class="lg:col-span-5 bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-5 h-5 text-sky-400"></i>
+              항목별 지출 비율
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">카테고리별 소비 비중 및 금액 분석</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4 items-center my-auto">
+          <!-- 도넛 차트 캔버스 -->
+          <div class="relative h-52 w-full flex items-center justify-center">
+            <canvas id="categoryChart"></canvas>
+            <!-- 중앙 요약 텍스트 -->
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span class="text-[11px] font-medium text-slate-400">최다 지출</span>
+              <span id="top-category-name" class="text-sm font-bold text-slate-800 dark:text-white mt-0.5">-</span>
+            </div>
+          </div>
+
+          <!-- 항목별 상세 범례 리스트 -->
+          <div id="category-legend-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+            <!-- JS에서 동적 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 오른쪽 (7칸): 최근 6개월 월별 지출 추이 막대 차트 -->
+      <div class="lg:col-span-7 bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-400"></i>
+              최근 6개월 월별 지출 추이
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">월별 실제 지출액과 설정 예산 기준선 비교</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-sky-400 inline-block"></span> 월별 지출
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-3 h-0.5 bg-amber-400 inline-block border-t-2 border-dashed border-amber-400"></span> 월 예산
+            </span>
+          </div>
+        </div>
+
+        <div class="relative h-60 w-full flex-1">
+          <canvas id="monthlyTrendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 소비 내역 등록 폼 & 최근 소비 내역 리스트 (슬라이드 4, 6, 7, 8 기반) -->
+    <section aria-label="소비 내역 입력 및 관리" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 왼쪽 (4칸): 간편 소비 내역 등록 폼 -->
+      <div class="lg:col-span-4 bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm h-fit">
+        <div class="mb-5">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-5 h-5 text-sky-400"></i>
+            소비 내역 등록
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">날짜·항목·금액을 입력하면 즉시 통계에 반영됩니다.</p>
+        </div>
+
+        <form id="expense-form" class="space-y-4">
+          <!-- 날짜 입력 -->
+          <div>
+            <label for="input-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">날짜</label>
+            <input type="date" id="input-date" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400 transition" />
+          </div>
+
+          <!-- 항목(카테고리) 선택 -->
+          <div>
+            <label for="input-category" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">항목 (카테고리)</label>
+            <select id="input-category" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400 transition">
+              <option value="식비">🍽️ 식비</option>
+              <option value="교통">🚌 교통</option>
+              <option value="쇼핑">🛍️ 쇼핑</option>
+              <option value="카페/간식">☕ 카페/간식</option>
+              <option value="문화/여가">🎬 문화/여가</option>
+              <option value="기타">📦 기타</option>
+            </select>
+          </div>
+
+          <!-- 금액 입력 (천 단위 콤마 자동 포맷팅) -->
+          <div>
+            <label for="input-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">금액 (원)</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₩</span>
+              <input type="text" id="input-amount" inputmode="numeric" placeholder="예: 12,000" required
+                class="w-full pl-8 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400 transition" />
+            </div>
+            <!-- 빠른 금액 추가 칩 -->
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" data-quick-amount="1000" class="quick-amount-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">+1천</button>
+              <button type="button" data-quick-amount="5000" class="quick-amount-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">+5천</button>
+              <button type="button" data-quick-amount="10000" class="quick-amount-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">+1만</button>
+              <button type="button" data-quick-amount="50000" class="quick-amount-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">+5만</button>
+            </div>
+          </div>
+
+          <!-- 메모 입력 -->
+          <div>
+            <label for="input-memo" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">메모 <span class="font-normal text-slate-400">(선택)</span></label>
+            <input type="text" id="input-memo" maxlength="40" placeholder="예: 점심 식사, 지하철 정기권"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400 transition" />
+          </div>
+
+          <button type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>소비 내역 추가하기</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 오른쪽 (8칸): 최근 소비 내역 리스트 및 필터/검색 -->
+      <div class="lg:col-span-8 bg-white dark:bg-[#1E293B] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="list-ordered" class="w-5 h-5 text-sky-400"></i>
+              소비 내역 상세 목록
+              <span id="list-badge-month" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">2026년 12월</span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">등록된 내역을 수정하거나 삭제할 수 있습니다.</p>
+          </div>
+
+          <!-- 필터 & 검색 컨트롤 -->
+          <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <select id="filter-category" aria-label="카테고리 필터"
+              class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400">
+              <option value="ALL">전체 항목</option>
+              <option value="식비">식비</option>
+              <option value="교통">교통</option>
+              <option value="쇼핑">쇼핑</option>
+              <option value="카페/간식">카페/간식</option>
+              <option value="문화/여가">문화/여가</option>
+              <option value="기타">기타</option>
+            </select>
+
+            <div class="relative flex-1 sm:w-44">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="search-memo" placeholder="메모 또는 금액 검색..."
+                class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 내역 테이블/리스트 컨테이너 -->
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-700/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <th class="pb-3 pl-2">날짜</th>
+                <th class="pb-3">항목</th>
+                <th class="pb-3">메모</th>
+                <th class="pb-3 text-right">금액</th>
+                <th class="pb-3 text-center pr-2">관리</th>
+              </tr>
+            </thead>
+            <tbody id="expense-list-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+              <!-- JS에서 동적 렌더링 -->
+            </tbody>
+          </table>
+
+          <!-- 빈 상태 안내 -->
+          <div id="empty-state" class="hidden py-12 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="inbox" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">해당 조건의 소비 내역이 없습니다.</p>
+            <p class="text-xs text-slate-400 mt-1">좌측 폼에서 새로운 지출 내역을 등록해보세요.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 푸터: 로컬스토리지 저장 상태 안내 (슬라이드 7, 9 기반) -->
+    <footer class="pt-2 pb-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-200/70 dark:border-slate-800/80">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>모든 소비 데이터와 예산 설정은 브라우저 저장소(LocalStorage)에 안전하게 자동 보관됩니다.</span>
+      </div>
+      <div>2026 CAPSTONE DESIGN · Consumption Management</div>
+    </footer>
+  </main>
+
+  <!-- 모달 1: 소비 내역 수정 모달 -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#1E293B] w-full max-w-md rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-5 h-5 text-sky-400"></i>
+          소비 내역 수정
+        </h3>
+        <button type="button" id="close-edit-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="edit-expense-form" class="space-y-4">
+        <input type="hidden" id="edit-id" />
+        <div>
+          <label for="edit-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">날짜</label>
+          <input type="date" id="edit-date" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400" />
+        </div>
+        <div>
+          <label for="edit-category" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">항목</label>
+          <select id="edit-category" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <option value="식비">🍽️ 식비</option>
+            <option value="교통">🚌 교통</option>
+            <option value="쇼핑">🛍️ 쇼핑</option>
+            <option value="카페/간식">☕ 카페/간식</option>
+            <option value="문화/여가">🎬 문화/여가</option>
+            <option value="기타">📦 기타</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">금액 (원)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₩</span>
+            <input type="text" id="edit-amount" inputmode="numeric" required
+              class="w-full pl-8 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400" />
+          </div>
+        </div>
+        <div>
+          <label for="edit-memo" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">메모</label>
+          <input type="text" id="edit-memo" maxlength="40"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-400" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cancel-edit-modal"
+            class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold transition">
+            취소
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-bold shadow-md shadow-sky-500/20 transition">
+            저장하기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달 2: 월 예산 설정 모달 -->
+  <div id="budget-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#1E293B] w-full max-w-sm rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="target" class="w-5 h-5 text-amber-400"></i>
+          월 예산 설정
+        </h3>
+        <button type="button" id="close-budget-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="budget-modal-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">2026년 12월 목표 예산을 설정합니다.</p>
+      <form id="budget-form" class="space-y-4">
+        <div>
+          <label for="budget-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">목표 예산 금액 (원)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₩</span>
+            <input type="text" id="budget-input" inputmode="numeric" required
+              class="w-full pl-8 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-base font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-preset-budget="400000" class="preset-budget-btn px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">40만원</button>
+            <button type="button" data-preset-budget="500000" class="preset-budget-btn px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">50만원</button>
+            <button type="button" data-preset-budget="600000" class="preset-budget-btn px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">60만원</button>
+            <button type="button" data-preset-budget="800000" class="preset-budget-btn px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">80만원</button>
+            <button type="button" data-preset-budget="1000000" class="preset-budget-btn px-2.5 py-1 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">100만원</button>
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cancel-budget-modal" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold">취소</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold shadow-md shadow-amber-500/20">예산 적용</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달 3: 확인 다이얼로그 (confirm() 대체) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#1E293B] w-full max-w-sm rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">확인</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed"></p>
+      <div class="flex gap-2">
+        <button type="button" id="confirm-cancel-btn" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold transition">취소</button>
+        <button type="button" id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Consumption Management - 개인 소비 패턴 분석 및 지출 관리 프로그램
+     * LocalStorage 키 및 초기 데이터 정의
+     */
+    const STORAGE_KEYS = {
+      EXPENSES: 'cm_expenses_v1',
+      BUDGETS: 'cm_budgets_v1',
+      THEME: 'cm_theme_v1',
+      INITIALIZED: 'cm_initialized_v1'
+    };
+
+    const DEFAULT_BUDGET = 600000;
+
+    // 카테고리 메타데이터 (색상 및 아이콘 스타일)
+    const CATEGORY_META = {
+      '식비': { color: '#38BDF8', bgClass: 'bg-sky-500/15 text-sky-400 border-sky-500/20', icon: 'utensils' },
+      '교통': { color: '#34D399', bgClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20', icon: 'bus' },
+      '쇼핑': { color: '#FBBF24', bgClass: 'bg-amber-500/15 text-amber-400 border-amber-500/20', icon: 'shopping-bag' },
+      '카페/간식': { color: '#A78BFA', bgClass: 'bg-violet-500/15 text-violet-400 border-violet-500/20', icon: 'coffee' },
+      '문화/여가': { color: '#F472B6', bgClass: 'bg-pink-500/15 text-pink-400 border-pink-500/20', icon: 'film' },
+      '기타': { color: '#94A3B8', bgClass: 'bg-slate-500/15 text-slate-400 border-slate-500/20', icon: 'package' }
+    };
+
+    // PPT 슬라이드 8 예시 금액(2026년 12월 총 지출 428,000원) 및 최근 6개월 비교용 샘플 데이터
+    function getInitialSampleExpenses() {
+      return [
+        // 2026년 12월 (총합: 8,500 + 185,000 + 120,000 + 64,500 + 32,000 + 18,000 = 428,000원)
+        { id: 'tx-101', date: '2026-12-01', category: '식비', amount: 8500, memo: '학식 및 점심 식사 (PPT 예시)' },
+        { id: 'tx-102', date: '2026-12-01', category: '식비', amount: 185000, memo: '12월 식재료 및 외식비' },
+        { id: 'tx-103', date: '2026-12-01', category: '쇼핑', amount: 120000, memo: '겨울 의류 및 생활용품' },
+        { id: 'tx-104', date: '2026-12-01', category: '교통', amount: 64500, memo: '대중교통 정기권 충전' },
+        { id: 'tx-105', date: '2026-12-01', category: '문화/여가', amount: 32000, memo: '영화 관람 및 도서 구입' },
+        { id: 'tx-106', date: '2026-12-01', category: '기타', amount: 18000, memo: '통신비 부가서비스 및 기타' },
+
+        // 2026년 11월 (총합: 460,000원 - 슬라이드 8의 11월 예시 내역 포함)
+        { id: 'tx-201', date: '2026-11-30', category: '교통', amount: 1500, memo: '시내버스 이동 (PPT 예시)' },
+        { id: 'tx-202', date: '2026-11-29', category: '쇼핑', amount: 24000, memo: '문구 및 생필품 쇼핑 (PPT 예시)' },
+        { id: 'tx-203', date: '2026-11-28', category: '식비', amount: 12000, memo: '저녁 덮밥 식사 (PPT 예시)' },
+        { id: 'tx-204', date: '2026-11-22', category: '식비', amount: 198000, memo: '11월 식비 및 모임 회식' },
+        { id: 'tx-205', date: '2026-11-18', category: '쇼핑', amount: 115000, memo: '운동화 및 잡화 구매' },
+        { id: 'tx-206', date: '2026-11-12', category: '교통', amount: 62500, memo: '지하철/버스 교통비' },
+        { id: 'tx-207', date: '2026-11-06', category: '카페/간식', amount: 47000, memo: '스터디 카페 및 커피' },
+
+        // 2026년 10월 (총합: 512,000원)
+        { id: 'tx-301', date: '2026-10-25', category: '식비', amount: 230000, memo: '10월 식비' },
+        { id: 'tx-302', date: '2026-10-19', category: '쇼핑', amount: 145000, memo: '가을 자켓 구매' },
+        { id: 'tx-303', date: '2026-10-11', category: '문화/여가', amount: 72000, memo: '전시회 및 공연 티켓' },
+        { id: 'tx-304', date: '2026-10-04', category: '교통', amount: 65000, memo: '대중교통 이용' },
+
+        // 2026년 09월 (총합: 389,000원)
+        { id: 'tx-401', date: '2026-09-24', category: '식비', amount: 189000, memo: '9월 식비' },
+        { id: 'tx-402', date: '2026-09-15', category: '교통', amount: 60000, memo: '교통비' },
+        { id: 'tx-403', date: '2026-09-09', category: '카페/간식', amount: 55000, memo: '디저트 및 음료' },
+        { id: 'tx-404', date: '2026-09-03', category: '기타', amount: 85000, memo: '전공 교재 구입' },
+
+        // 2026년 08월 (총합: 625,000원 - 예산 초과 사례)
+        { id: 'tx-501', date: '2026-08-27', category: '쇼핑', amount: 280000, memo: '여름 휴가 의류 및 용품' },
+        { id: 'tx-502', date: '2026-08-19', category: '식비', amount: 215000, memo: '8월 외식 및 식비' },
+        { id: 'tx-503', date: '2026-08-10', category: '문화/여가', amount: 80000, memo: '휴가 레저 활동' },
+        { id: 'tx-504', date: '2026-08-03', category: '교통', amount: 50000, memo: '시외버스 및 교통' },
+
+        // 2026년 07월 (총합: 445,000원)
+        { id: 'tx-601', date: '2026-07-26', category: '식비', amount: 210000, memo: '7월 식비' },
+        { id: 'tx-602', date: '2026-07-17', category: '카페/간식', amount: 68000, memo: '아이스 아메리카노' },
+        { id: 'tx-603', date: '2026-07-11', category: '쇼핑', amount: 105000, memo: '생활용품 구매' },
+        { id: 'tx-604', date: '2026-07-04', category: '교통', amount: 62000, memo: '대중교통' }
+      ];
+    }
+
+    // 애플리케이션 전역 상태
+    let state = {
+      expenses: [],
+      budgets: {}, // { '2026-12': 600000, ... }
+      selectedMonth: '2026-12',
+      filterCategory: 'ALL',
+      searchQuery: '',
+      categoryChart: null,
+      monthlyChart: null
+    };
+
+    /**
+     * 유틸리티 함수: 금액 포맷팅 및 파싱
+     */
+    function formatCurrency(num) {
+      return '₩ ' + Math.round(num).toLocaleString('ko-KR');
+    }
+
+    function formatNumberWithCommas(value) {
+      const numeric = String(value).replace(/[^0-9]/g, '');
+      if (!numeric) return '';
+      return Number(numeric).toLocaleString('ko-KR');
+    }
+
+    function parseFormattedNumber(str) {
+      const numeric = String(str).replace(/[^0-9]/g, '');
+      return numeric ? parseInt(numeric, 10) : 0;
+    }
+
+    function formatMonthLabel(ym) {
+      const [year, month] = ym.split('-');
+      return `${year}년 ${parseInt(month, 10)}월`;
+    }
+
+    function getPreviousMonth(ym) {
+      let [year, month] = ym.split('-').map(Number);
+      month -= 1;
+      if (month === 0) {
+        month = 12;
+        year -= 1;
+      }
+      return `${year}-${String(month).padStart(2, '0')}`;
+    }
+
+    function getLast6Months(endYm) {
+      const result = [];
+      let current = endYm;
+      for (let i = 0; i < 6; i++) {
+        result.unshift(current);
+        current = getPreviousMonth(current);
+      }
+      return result;
+    }
+
+    /**
+     * 토스트 메시지 표시 (alert 대체)
+     */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 dark:bg-slate-800 text-white border-emerald-500/50',
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border-sky-500/50',
+        warning: 'bg-slate-900 dark:bg-slate-800 text-white border-rose-500/50'
+      };
+      const iconName = type === 'warning' ? 'alert-circle' : (type === 'info' ? 'info' : 'check-circle-2');
+      const iconColor = type === 'warning' ? 'text-rose-400' : (type === 'info' ? 'text-sky-400' : 'text-emerald-400');
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type]}`;
+      toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0"></i><span>${message}</span>`;
+
+      container.appendChild(toast);
+      lucide.createIcons({ nodes: [toast] });
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    /**
+     * 커스텀 확인 모달 (confirm 대체)
+     */
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+      cancelBtn.onclick = cleanup;
+    }
+
+    /**
+     * LocalStorage 데이터 로드 및 저장
+     */
+    function loadDataFromStorage() {
+      try {
+        const isInitialized = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
+        if (!isInitialized) {
+          state.expenses = getInitialSampleExpenses();
+          state.budgets = { '2026-12': DEFAULT_BUDGET };
+          saveDataToStorage();
+          localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+        } else {
+          const savedExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
+          const savedBudgets = localStorage.getItem(STORAGE_KEYS.BUDGETS);
+          state.expenses = savedExpenses ? JSON.parse(savedExpenses) : [];
+          state.budgets = savedBudgets ? JSON.parse(savedBudgets) : {};
+        }
+      } catch (e) {
+        console.error('Storage load error:', e);
+        state.expenses = getInitialSampleExpenses();
+      }
+    }
+
+    function saveDataToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(state.expenses));
+        localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(state.budgets));
+      } catch (e) {
+        console.error('Storage save error:', e);
+        showToast('브라우저 저장 공간에 데이터를 저장하지 못했습니다.', 'warning');
+      }
+    }
+
+    function getBudgetForMonth(ym) {
+      return state.budgets[ym] !== undefined ? state.budgets[ym] : DEFAULT_BUDGET;
+    }
+
+    /**
+     * 월 선택 드롭다운 옵션 구성 (최근 12개월 + 데이터가 존재하는 모든 월)
+     */
+    function populateMonthSelector() {
+      const selector = document.getElementById('month-selector');
+      const monthSet = new Set(['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07']);
+
+      // 실제 데이터에 있는 연-월 추가
+      state.expenses.forEach(item => {
+        if (item.date && item.date.length >= 7) {
+          monthSet.add(item.date.slice(0, 7));
+        }
+      });
+
+      const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+      selector.innerHTML = sortedMonths.map(ym =>
+        `<option value="${ym}" ${ym === state.selectedMonth ? 'selected' : ''}>${formatMonthLabel(ym)}</option>`
+      ).join('');
+    }
+
+    /**
+     * 선택한 월에 맞춰 등록 폼의 기본 날짜 동기화
+     */
+    function syncFormDefaultDate() {
+      const dateInput = document.getElementById('input-date');
+      if (state.selectedMonth === '2026-12') {
+        dateInput.value = '2026-12-01';
+      } else {
+        dateInput.value = `${state.selectedMonth}-01`;
+      }
+    }
+
+    /**
+     * KPI 카드 업데이트 (이번 달 지출, 전월 비교, 월 예산, 남은 예산)
+     */
+    function updateKpiCards(currentMonthExpenses) {
+      const totalSpent = currentMonthExpenses.reduce((sum, item) => sum + item.amount, 0);
+      const prevMonthYm = getPreviousMonth(state.selectedMonth);
+      const prevMonthExpenses = state.expenses.filter(item => item.date.startsWith(prevMonthYm));
+      const prevTotalSpent = prevMonthExpenses.reduce((sum, item) => sum + item.amount, 0);
+
+      const monthlyBudget = getBudgetForMonth(state.selectedMonth);
+      const remainingBudget = monthlyBudget - totalSpent;
+      const usagePercent = monthlyBudget > 0 ? Math.round((totalSpent / monthlyBudget) * 100) : 0;
+
+      // 1. 이번 달 지출
+      document.getElementById('kpi-total-spent').textContent = formatCurrency(totalSpent);
+      document.getElementById('kpi-tx-count').textContent = `총 ${currentMonthExpenses.length}건의 지출`;
+
+      // 전월 대비 증감 계산
+      const momBadge = document.getElementById('kpi-mom-badge');
+      if (prevTotalSpent === 0 && totalSpent === 0) {
+        momBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+        momBadge.innerHTML = `전월 지출 내역 없음`;
+      } else if (prevTotalSpent === 0) {
+        momBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-500 dark:text-sky-400';
+        momBadge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5"></i> 지난달 지출 ₩ 0`;
+      } else {
+        const diff = totalSpent - prevTotalSpent;
+        const pct = ((diff / prevTotalSpent) * 100).toFixed(1);
+        if (diff < 0) {
+          momBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+          momBadge.innerHTML = `<i data-lucide="trending-down" class="w-3.5 h-3.5"></i> 지난달 대비 ${formatCurrency(Math.abs(diff))} 감소 (${pct}%)`;
+        } else if (diff > 0) {
+          momBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400';
+          momBadge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5"></i> 지난달 대비 ${formatCurrency(diff)} 증가 (+${pct}%)`;
+        } else {
+          momBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+          momBadge.innerHTML = `지난달과 지출 동일 (0%)`;
+        }
+      }
+
+      // 2. 월 예산
+      document.getElementById('kpi-monthly-budget').textContent = formatCurrency(monthlyBudget);
+      document.getElementById('kpi-budget-month-label').textContent = `${formatMonthLabel(state.selectedMonth)} 설정 예산`;
+      const dailyAvg = Math.round(totalSpent / 30);
+      document.getElementById('kpi-daily-avg').textContent = `일평균 ${formatCurrency(dailyAvg)}`;
+
+      // 3. 남은 예산 & 예산 초과 경고 처리
+      const remainingEl = document.getElementById('kpi-remaining-budget');
+      const statusBadge = document.getElementById('kpi-budget-status-badge');
+      const iconBox = document.getElementById('kpi-remaining-icon-box');
+      const progressBar = document.getElementById('kpi-progress-bar');
+      const usagePercentEl = document.getElementById('kpi-usage-percent');
+
+      usagePercentEl.textContent = `${usagePercent}%`;
+      progressBar.style.width = `${Math.min(usagePercent, 100)}%`;
+
+      if (remainingBudget < 0) {
+        remainingEl.textContent = `-${formatCurrency(Math.abs(remainingBudget))}`;
+        remainingEl.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 text-rose-500 dark:text-rose-400';
+        statusBadge.classList.remove('hidden');
+        iconBox.className = 'p-2.5 rounded-xl bg-rose-500/10 text-rose-500 dark:text-rose-400';
+        progressBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-500';
+      } else {
+        remainingEl.textContent = formatCurrency(remainingBudget);
+        remainingEl.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight mt-1.5 text-emerald-500 dark:text-emerald-400';
+        statusBadge.classList.add('hidden');
+        iconBox.className = 'p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400';
+        progressBar.className = usagePercent >= 80
+          ? 'h-full bg-amber-400 rounded-full transition-all duration-500'
+          : 'h-full bg-emerald-400 rounded-full transition-all duration-500';
+      }
+    }
+
+    /**
+     * Chart.js 차트 렌더링 (항목별 도넛 차트 & 6개월 추이 바 차트)
+     */
+    function renderCharts(currentMonthExpenses) {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#CBD5E1' : '#475569';
+      const gridColor = isDark ? 'rgba(51, 65, 85, 0.45)' : 'rgba(226, 232, 240, 0.8)';
+
+      // 1. 항목별 지출 집계
+      const categories = Object.keys(CATEGORY_META);
+      const categoryTotals = categories.map(cat =>
+        currentMonthExpenses
+          .filter(item => item.category === cat)
+          .reduce((sum, item) => sum + item.amount, 0)
+      );
+      const totalSpent = categoryTotals.reduce((a, b) => a + b, 0);
+
+      // 최다 지출 항목 표시
+      const topCategoryEl = document.getElementById('top-category-name');
+      if (totalSpent === 0) {
+        topCategoryEl.textContent = '내역 없음';
+      } else {
+        const maxVal = Math.max(...categoryTotals);
+        const maxIdx = categoryTotals.indexOf(maxVal);
+        topCategoryEl.textContent = categories[maxIdx];
+      }
+
+      // 커스텀 범례 리스트 렌더링
+      const legendContainer = document.getElementById('category-legend-list');
+      legendContainer.innerHTML = categories.map((cat, idx) => {
+        const amount = categoryTotals[idx];
+        const pct = totalSpent > 0 ? ((amount / totalSpent) * 100).toFixed(1) : '0.0';
+        const color = CATEGORY_META[cat].color;
+        return `
+          <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 dark:bg-[#0F172A]/70 border border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
+              <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${cat}</span>
+              <span class="text-[11px] text-slate-400">${pct}%</span>
+            </div>
+            <span class="font-bold text-slate-800 dark:text-slate-100 ml-2 shrink-0">${formatCurrency(amount)}</span>
+          </div>
+        `;
+      }).join('');
+
+      // 도넛 차트 생성/갱신
+      const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+      if (state.categoryChart) {
+        state.categoryChart.destroy();
+      }
+
+      const hasData = totalSpent > 0;
+      state.categoryChart = new Chart(ctxCategory, {
+        type: 'doughnut',
+        data: {
+          labels: hasData ? categories : ['지출 내역 없음'],
+          datasets: [{
+            data: hasData ? categoryTotals : [1],
+            backgroundColor: hasData
+              ? categories.map(c => CATEGORY_META[c].color)
+              : [isDark ? '#334155' : '#E2E8F0'],
+            borderWidth: 2,
+            borderColor: isDark ? '#1E293B' : '#FFFFFF',
+            hoverOffset: hasData ? 6 : 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: hasData,
+              backgroundColor: '#0F172A',
+              titleColor: '#F8FAFC',
+              bodyColor: '#38BDF8',
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.raw;
+                  const pct = totalSpent > 0 ? ((val / totalSpent) * 100).toFixed(1) : 0;
+                  return ` ${formatCurrency(val)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 2. 최근 6개월 월별 지출 추이 차트
+      const last6Months = getLast6Months(state.selectedMonth);
+      const monthlyTotals = last6Months.map(ym =>
+        state.expenses
+          .filter(item => item.date.startsWith(ym))
+          .reduce((sum, item) => sum + item.amount, 0)
+      );
+      const monthlyBudgets = last6Months.map(ym => getBudgetForMonth(ym));
+
+      const ctxMonthly = document.getElementById('monthlyTrendChart').getContext('2d');
+      if (state.monthlyChart) {
+        state.monthlyChart.destroy();
+      }
+
+      state.monthlyChart = new Chart(ctxMonthly, {
+        type: 'bar',
+        data: {
+          labels: last6Months.map(ym => `${parseInt(ym.split('-')[1], 10)}월`),
+          datasets: [
+            {
+              type: 'line',
+              label: '월 예산',
+              data: monthlyBudgets,
+              borderColor: '#FBBF24',
+              backgroundColor: '#FBBF24',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              tension: 0.1,
+              order: 1
+            },
+            {
+              type: 'bar',
+              label: '월별 지출',
+              data: monthlyTotals,
+              backgroundColor: last6Months.map((ym, i) => {
+                if (monthlyTotals[i] > monthlyBudgets[i]) return '#F87171'; // 예산 초과 시 코랄 레드
+                return ym === state.selectedMonth ? '#38BDF8' : 'rgba(56, 189, 248, 0.55)';
+              }),
+              borderRadius: 8,
+              maxBarThickness: 38,
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              titleColor: '#F8FAFC',
+              bodyColor: '#E2E8F0',
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  return formatMonthLabel(last6Months[idx]);
+                },
+                label: (ctx) => ` ${ctx.dataset.label}: ${formatCurrency(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: textColor, font: { family: 'Pretendard', weight: '600' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: textColor,
+                font: { family: 'Pretendard', size: 11 },
+                callback: (val) => `${(val / 10000).toLocaleString()}만`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * 소비 내역 리스트 렌더링
+     */
+    function renderExpenseList(currentMonthExpenses) {
+      const tbody = document.getElementById('expense-list-body');
+      const emptyState = document.getElementById('empty-state');
+      document.getElementById('list-badge-month').textContent = formatMonthLabel(state.selectedMonth);
+
+      // 카테고리 필터 및 검색어 필터링
+      let filtered = currentMonthExpenses.filter(item => {
+        const matchCategory = state.filterCategory === 'ALL' || item.category === state.filterCategory;
+        const query = state.searchQuery.trim().toLowerCase();
+        const matchSearch = !query ||
+          (item.memo && item.memo.toLowerCase().includes(query)) ||
+          item.category.toLowerCase().includes(query) ||
+          String(item.amount).includes(query.replace(/[^0-9]/g, '') || '___');
+        return matchCategory && matchSearch;
+      });
+
+      // 날짜 최신순 정렬
+      filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tbody.innerHTML = filtered.map(item => {
+        const meta = CATEGORY_META[item.category] || CATEGORY_META['기타'];
+        const shortDate = item.date.slice(5).replace('-', '.'); // MM.DD 형식 (슬라이드 8 스타일)
+        return `
+          <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition group">
+            <td class="py-3.5 pl-2 whitespace-nowrap">
+              <span class="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md">${shortDate}</span>
+            </td>
+            <td class="py-3.5 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${meta.bgClass}">
+                <i data-lucide="${meta.icon}" class="w-3.5 h-3.5"></i>
+                ${item.category}
+              </span>
+            </td>
+            <td class="py-3.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 max-w-[160px] sm:max-w-xs truncate">
+              ${item.memo ? escapeHtml(item.memo) : '<span class="text-slate-400 italic">메모 없음</span>'}
+            </td>
+            <td class="py-3.5 text-right whitespace-nowrap font-bold text-slate-900 dark:text-white">
+              ${formatCurrency(item.amount)}
+            </td>
+            <td class="py-3.5 text-center pr-2 whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="openEditModal('${item.id}')" title="내역 수정"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-sky-500 hover:bg-sky-500/10 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="deleteExpense('${item.id}')" title="내역 삭제"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    /**
+     * 전체 UI 일괄 갱신
+     */
+    function refreshDashboard() {
+      const currentMonthExpenses = state.expenses.filter(item => item.date.startsWith(state.selectedMonth));
+      updateKpiCards(currentMonthExpenses);
+      renderCharts(currentMonthExpenses);
+      renderExpenseList(currentMonthExpenses);
+      lucide.createIcons();
+    }
+
+    /**
+     * 소비 내역 추가, 수정, 삭제 핸들러
+     */
+    function handleAddExpense(e) {
+      e.preventDefault();
+      const date = document.getElementById('input-date').value;
+      const category = document.getElementById('input-category').value;
+      const amount = parseFormattedNumber(document.getElementById('input-amount').value);
+      const memo = document.getElementById('input-memo').value.trim();
+
+      if (!date) {
+        showToast('날짜를 선택해주세요.', 'warning');
+        return;
+      }
+      if (amount <= 0) {
+        showToast('0원보다 큰 금액을 입력해주세요.', 'warning');
+        return;
+      }
+
+      const newExpense = {
+        id: 'tx-' + Date.now(),
+        date,
+        category,
+        amount,
+        memo
+      };
+
+      state.expenses.unshift(newExpense);
+      saveDataToStorage();
+
+      // 입력한 날짜의 월로 자동 전환
+      const txMonth = date.slice(0, 7);
+      state.selectedMonth = txMonth;
+      populateMonthSelector();
+
+      // 입력 폼 초기화
+      document.getElementById('input-amount').value = '';
+      document.getElementById('input-memo').value = '';
+
+      refreshDashboard();
+      showToast(`${category} ${formatCurrency(amount)} 내역이 등록되었습니다.`);
+    }
+
+    window.openEditModal = function(id) {
+      const target = state.expenses.find(item => item.id === id);
+      if (!target) return;
+
+      document.getElementById('edit-id').value = target.id;
+      document.getElementById('edit-date').value = target.date;
+      document.getElementById('edit-category').value = target.category;
+      document.getElementById('edit-amount').value = formatNumberWithCommas(target.amount);
+      document.getElementById('edit-memo').value = target.memo || '';
+
+      const modal = document.getElementById('edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    function closeEditModal() {
+      const modal = document.getElementById('edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSaveEdit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const date = document.getElementById('edit-date').value;
+      const category = document.getElementById('edit-category').value;
+      const amount = parseFormattedNumber(document.getElementById('edit-amount').value);
+      const memo = document.getElementById('edit-memo').value.trim();
+
+      if (amount <= 0) {
+        showToast('유효한 금액을 입력해주세요.', 'warning');
+        return;
+      }
+
+      const idx = state.expenses.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        state.expenses[idx] = { id, date, category, amount, memo };
+        saveDataToStorage();
+        state.selectedMonth = date.slice(0, 7);
+        populateMonthSelector();
+        refreshDashboard();
+        closeEditModal();
+        showToast('소비 내역이 수정되었습니다.', 'info');
+      }
+    }
+
+    window.deleteExpense = function(id) {
+      const target = state.expenses.find(item => item.id === id);
+      if (!target) return;
+
+      showConfirmDialog(
+        '소비 내역 삭제',
+        `[${target.date}] ${target.category} (${formatCurrency(target.amount)}) 내역을 삭제하시겠습니까?`,
+        () => {
+          state.expenses = state.expenses.filter(item => item.id !== id);
+          saveDataToStorage();
+          populateMonthSelector();
+          refreshDashboard();
+          showToast('소비 내역이 삭제되었습니다.', 'warning');
+        }
+      );
+    };
+
+    /**
+     * 월 예산 모달 제어
+     */
+    function openBudgetModal() {
+      const currentBudget = getBudgetForMonth(state.selectedMonth);
+      document.getElementById('budget-modal-desc').textContent = `${formatMonthLabel(state.selectedMonth)}의 목표 예산을 설정합니다.`;
+      document.getElementById('budget-input').value = formatNumberWithCommas(currentBudget);
+
+      const modal = document.getElementById('budget-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBudgetModal() {
+      const modal = document.getElementById('budget-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSaveBudget(e) {
+      e.preventDefault();
+      const newBudget = parseFormattedNumber(document.getElementById('budget-input').value);
+      if (newBudget <= 0) {
+        showToast('예산은 0원보다 크게 설정해주세요.', 'warning');
+        return;
+      }
+      state.budgets[state.selectedMonth] = newBudget;
+      saveDataToStorage();
+      refreshDashboard();
+      closeBudgetModal();
+      showToast(`${formatMonthLabel(state.selectedMonth)} 예산이 ${formatCurrency(newBudget)}으로 설정되었습니다.`);
+    }
+
+    /**
+     * 샘플 데이터 복원 및 전체 데이터 초기화 (시연 및 테스트 지원)
+     */
+    function restoreSampleData() {
+      showConfirmDialog(
+        '샘플 데이터 복원',
+        'PPT 발표 자료 예시 데이터(2026년 12월 ₩428,000 및 최근 6개월 비교 데이터)로 복원하시겠습니까?',
+        () => {
+          state.expenses = getInitialSampleExpenses();
+          state.budgets = { '2026-12': DEFAULT_BUDGET };
+          state.selectedMonth = '2026-12';
+          saveDataToStorage();
+          populateMonthSelector();
+          syncFormDefaultDate();
+          refreshDashboard();
+          showToast('PPT 예시 및 비교 샘플 데이터가 복원되었습니다.', 'info');
+        }
+      );
+    }
+
+    function resetAllData() {
+      showConfirmDialog(
+        '전체 데이터 초기화',
+        '저장된 모든 소비 내역과 예산 설정을 삭제하고 0원 상태로 초기화하시겠습니까?',
+        () => {
+          state.expenses = [];
+          state.budgets = {};
+          state.selectedMonth = '2026-12';
+          saveDataToStorage();
+          populateMonthSelector();
+          syncFormDefaultDate();
+          refreshDashboard();
+          showToast('모든 소비 데이터가 초기화되었습니다.', 'warning');
+        }
+      );
+    }
+
+    /**
+     * 다크 / 라이트 테마 전환
+     */
+    function initTheme() {
+      const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
+      if (savedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+      refreshDashboard(); // 차트 테마 색상 재적용
+    }
+
+    /**
+     * 이벤트 리스너 바인딩 및 앱 초기화
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadDataFromStorage();
+      populateMonthSelector();
+      syncFormDefaultDate();
+      refreshDashboard();
+
+      // 월 선택 드롭다운 변경
+      document.getElementById('month-selector').addEventListener('change', (e) => {
+        state.selectedMonth = e.target.value;
+        syncFormDefaultDate();
+        refreshDashboard();
+      });
+
+      // 소비 내역 등록 폼 제출
+      document.getElementById('expense-form').addEventListener('submit', handleAddExpense);
+
+      // 금액 입력 천 단위 콤마 자동 포맷팅
+      ['input-amount', 'edit-amount', 'budget-input'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          e.target.value = formatNumberWithCommas(e.target.value);
+        });
+      });
+
+      // 빠른 금액 추가 버튼 (+1천, +5천, +1만, +5만)
+      document.querySelectorAll('.quick-amount-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const addVal = parseInt(btn.dataset.quickAmount, 10);
+          const input = document.getElementById('input-amount');
+          const current = parseFormattedNumber(input.value);
+          input.value = formatNumberWithCommas(current + addVal);
+        });
+      });
+
+      // 빠른 예산 프리셋 버튼
+      document.querySelectorAll('.preset-budget-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.presetBudget, 10);
+          document.getElementById('budget-input').value = formatNumberWithCommas(val);
+        });
+      });
+
+      // 필터 및 검색 이벤트
+      document.getElementById('filter-category').addEventListener('change', (e) => {
+        state.filterCategory = e.target.value;
+        refreshDashboard();
+      });
+
+      document.getElementById('search-memo').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        refreshDashboard();
+      });
+
+      // 수정 모달 제어
+      document.getElementById('edit-expense-form').addEventListener('submit', handleSaveEdit);
+      document.getElementById('close-edit-modal').addEventListener('click', closeEditModal);
+      document.getElementById('cancel-edit-modal').addEventListener('click', closeEditModal);
+
+      // 예산 설정 모달 제어
+      document.getElementById('btn-edit-budget').addEventListener('click', openBudgetModal);
+      document.getElementById('kpi-monthly-budget').addEventListener('click', openBudgetModal);
+      document.getElementById('budget-form').addEventListener('submit', handleSaveBudget);
+      document.getElementById('close-budget-modal').addEventListener('click', closeBudgetModal);
+      document.getElementById('cancel-budget-modal').addEventListener('click', closeBudgetModal);
+
+      // 샘플 복원 & 전체 초기화 버튼
+      document.getElementById('btn-restore-sample').addEventListener('click', restoreSampleData);
+      document.getElementById('btn-restore-sample-mobile').addEventListener('click', restoreSampleData);
+      document.getElementById('btn-reset-all').addEventListener('click', resetAllData);
+      document.getElementById('btn-reset-all-mobile').addEventListener('click', resetAllData);
+
+      // 다크/라이트 모드 토글
+      document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+    });
+  </script>
+</body>
+</html>
